@@ -1,5 +1,9 @@
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { checkBackend } from './api';
+import WorkflowGenerator from './components/WorkflowGenerator';
+import MyTasks from './components/MyTasks';
+import Employees from './components/Employees';
 import {
   LayoutDashboard,
   Workflow,
@@ -42,6 +46,15 @@ const stats = [
 function App() {
   const [activePage, setActivePage] = useState('Overview');
   const [mobileMenu, setMobileMenu] = useState(false);
+  const [backendStatus, setBackendStatus] = useState('Checking...');
+
+  useEffect(() => {
+    checkBackend().then((data) => {
+      setBackendStatus(
+        data.success ? 'Connected' : 'Disconnected'
+      );
+    });
+  }, []);
 
   const currentDate = new Date().toLocaleDateString('en-IN', {
     day: 'numeric',
@@ -131,6 +144,14 @@ function App() {
               <p className="text-sm text-slate-500 mt-1">
                 Welcome back! Here's what's happening in your business.
               </p>
+              <div className="flex items-center gap-2 text-sm mt-2">
+                <span className={`w-2 h-2 rounded-full ${
+                  backendStatus === 'Connected'
+                    ? 'bg-green-500'
+                    : 'bg-red-500'
+                }`}></span>
+                Backend: {backendStatus}
+              </div>
             </div>
 
             <div className="flex items-center gap-3">
@@ -266,7 +287,13 @@ function App() {
 
               </div>
             </>
-          ) : (
+          ) : activePage === 'AI Workflow Generator' ? (
+            <WorkflowGenerator />
+         ) : activePage === 'My Tasks' ? (
+            <MyTasks />
+         ) : activePage === 'Employees' ? (
+           <Employees />
+         ) : (
             <div className="bg-white border border-slate-200 rounded-xl p-10 text-center">
               <Sparkles className="mx-auto text-blue-600 mb-4" size={40} />
               <h3 className="text-xl font-bold">{activePage}</h3>
