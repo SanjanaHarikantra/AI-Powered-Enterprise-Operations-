@@ -68,6 +68,132 @@ const employeeSchema = new mongoose.Schema({
 const Employee = mongoose.model('Employee', employeeSchema);
 
 
+// Leave Request database structure
+const leaveSchema = new mongoose.Schema({
+  employeeName: {
+    type: String,
+    required: true,
+    trim: true
+  },
+  employeeEmail: {
+    type: String,
+    required: true,
+    lowercase: true,
+    trim: true
+  },
+  leaveType: {
+    type: String,
+    enum: ['Casual Leave', 'Sick Leave', 'Earned Leave'],
+    required: true
+  },
+  startDate: {
+    type: Date,
+    required: true
+  },
+  endDate: {
+    type: Date,
+    required: true
+  },
+  reason: {
+    type: String,
+    required: true
+  },
+  status: {
+    type: String,
+    enum: ['Pending', 'Approved', 'Rejected'],
+    default: 'Pending'
+  },
+  createdAt: {
+    type: Date,
+    default: Date.now
+  }
+});
+
+const Leave = mongoose.model('Leave', leaveSchema);
+
+// Expense database structure
+const expenseSchema = new mongoose.Schema({
+  employeeName: {
+    type: String,
+    required: true,
+    trim: true
+  },
+  employeeEmail: {
+    type: String,
+    required: true,
+    lowercase: true,
+    trim: true
+  },
+  category: {
+    type: String,
+    enum: ['Travel', 'Food', 'Equipment', 'Other'],
+    required: true
+  },
+  amount: {
+    type: Number,
+    required: true,
+    min: 0.01
+  },
+  description: {
+    type: String,
+    required: true,
+    trim: true
+  },
+  status: {
+    type: String,
+    enum: ['Pending', 'Approved', 'Rejected'],
+    default: 'Pending'
+  },
+  createdAt: {
+    type: Date,
+    default: Date.now
+  }
+});
+
+const Expense = mongoose.model('Expense', expenseSchema);
+
+
+// Activity Logs database structure
+const activitySchema = new mongoose.Schema({
+  action: {
+    type: String,
+    required: true
+  },
+  description: {
+    type: String,
+    required: true
+  },
+  category: {
+    type: String,
+    required: true
+  },
+  relatedId: {
+    type: mongoose.Schema.Types.ObjectId,
+    default: null
+  },
+  createdAt: {
+    type: Date,
+    default: Date.now
+  }
+});
+
+const Activity = mongoose.model('Activity', activitySchema);
+
+// Helper function to save activity
+const logActivity = async (action, description, category, relatedId = null) => {
+  try {
+    await Activity.create({
+      action,
+      description,
+      category,
+      relatedId
+    });
+  } catch (error) {
+    console.error('Activity log error:', error.message);
+  }
+};
+
+
 // Welcome route
 app.get('/', (req, res) => {
   res.json({
@@ -82,6 +208,28 @@ app.get('/api/health', (req, res) => {
     message: 'EnterpriseFlow AI Backend is connected!'
   });
 });
+
+
+// Get all activity logs
+app.get('/api/activities', async (req, res) => {
+  try {
+    const activities = await Activity.find().sort({
+      createdAt: -1
+    });
+
+    res.json({
+      success: true,
+      activities
+    });
+
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message
+    });
+  }
+});
+
 
 // Save workflow in MongoDB
 app.post('/api/workflows', async (req, res) => {
@@ -99,6 +247,14 @@ app.post('/api/workflows', async (req, res) => {
       instruction,
       steps
     });
+
+    await logActivity(
+  'Workflow Created',
+  `A new workflow was created: ${instruction}`,
+  'Workflow',
+  newWorkflow._id
+);
+
 
     res.status(201).json({
       success: true,
@@ -160,6 +316,13 @@ app.patch('/api/workflows/:id/status', async (req, res) => {
       });
     }
 
+    await logActivity(
+  `Workflow ${status}`,
+  `Workflow "${updatedWorkflow.instruction}" was ${status.toLowerCase()}`,
+  'Workflow',
+  updatedWorkflow._id
+);
+
     res.json({
       success: true,
       message: `Workflow ${status.toLowerCase()} successfully!`,
@@ -193,6 +356,13 @@ app.post('/api/employees', async (req, res) => {
       department,
       role
     });
+
+    await logActivity(
+  'Employee Added',
+  `${name} was added to the ${department} department`,
+  'Employee',
+  employee._id
+);
 
     res.status(201).json({
       success: true,
@@ -289,6 +459,260 @@ app.delete('/api/employees/:id', async (req, res) => {
     });
   }
 });
+
+
+// Submit a leave request
+app.post('/api/leaves', async (req, res) => {
+  try {
+    const {
+      employeeName,
+      employeeEmail,
+      leaveType,
+      startDate,
+      endDate,
+      reason
+    } = req.body;
+
+    if (
+      !employeeName ||
+      !employeeEmail ||
+      !leaveType ||
+      !startDate ||
+      !endDate ||
+      !reason
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: 'All leave fields are required'
+      });
+    }
+
+    if (new Date(endDate) < new Date(startDate)) {
+      return res.status(400).json({
+        success: false,
+        message: 'End date cannot be before start date'
+      });
+    }
+
+    const leave = await Leave.create({
+      employeeName,
+      employeeEmail,
+      leaveType,
+      startDate,
+      endDate,
+      reason
+    });
+
+    await logActivity(
+  'Leave Submitted',
+  `${employeeName} submitted a ${leaveType} request`,
+  'Leave',
+  leave._id
+); 
+
+    res.status(201).json({
+      success: true,
+      message: 'Leave request submitted successfully!',
+      leave
+    });
+
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message
+    });
+  }
+});
+
+// Get all leave requests
+app.get('/api/leaves', async (req, res) => {
+  try {
+    const leaves = await Leave.find().sort({
+      createdAt: -1
+    });
+
+    res.json({
+      success: true,
+      leaves
+    });
+
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message
+    });
+  }
+});
+
+// Approve or reject leave request
+app.patch('/api/leaves/:id/status', async (req, res) => {
+  try {
+    const { status } = req.body;
+
+    if (!['Approved', 'Rejected'].includes(status)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Status must be Approved or Rejected'
+      });
+    }
+
+    const leave = await Leave.findByIdAndUpdate(
+      req.params.id,
+      { status },
+      { returnDocument: 'after', runValidators: true }
+    );
+
+    if (!leave) {
+      return res.status(404).json({
+        success: false,
+        message: 'Leave request not found'
+      });
+    }
+
+    await logActivity(
+  `Leave ${status}`,
+  `${leave.employeeName}'s ${leave.leaveType} request was ${status.toLowerCase()}`,
+  'Leave',
+  leave._id
+);
+
+    res.json({
+      success: true,
+      message: `Leave request ${status.toLowerCase()} successfully!`,
+      leave
+    });
+
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message
+    });
+  }
+});
+
+
+// Submit expense request
+app.post('/api/expenses', async (req, res) => {
+  try {
+    const {
+      employeeName,
+      employeeEmail,
+      category,
+      amount,
+      description
+    } = req.body;
+
+    if (
+      !employeeName ||
+      !employeeEmail ||
+      !category ||
+      amount === undefined ||
+      !description
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: 'All expense fields are required'
+      });
+    }
+
+    const expense = await Expense.create({
+      employeeName,
+      employeeEmail,
+      category,
+      amount,
+      description
+    });
+
+    await logActivity(
+  'Expense Submitted',
+  `${employeeName} submitted a ${category} expense of ₹${amount}`,
+  'Expense',
+  expense._id
+);
+
+    res.status(201).json({
+      success: true,
+      message: 'Expense submitted successfully!',
+      expense
+    });
+
+  } catch (error) {
+    res.status(400).json({
+      success: false,
+      message: error.message
+    });
+  }
+});
+
+// Get all expense requests
+app.get('/api/expenses', async (req, res) => {
+  try {
+    const expenses = await Expense.find().sort({
+      createdAt: -1
+    });
+
+    res.json({
+      success: true,
+      expenses
+    });
+
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message
+    });
+  }
+});
+
+// Approve or reject expense
+app.patch('/api/expenses/:id/status', async (req, res) => {
+  try {
+    const { status } = req.body;
+
+    if (!['Approved', 'Rejected'].includes(status)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Status must be Approved or Rejected'
+      });
+    }
+
+    const expense = await Expense.findByIdAndUpdate(
+      req.params.id,
+      { status },
+      {
+        returnDocument: 'after',
+        runValidators: true
+      }
+    );
+
+    if (!expense) {
+      return res.status(404).json({
+        success: false,
+        message: 'Expense request not found'
+      });
+    }
+
+    await logActivity(
+  `Expense ${status}`,
+  `${expense.employeeName}'s expense of ₹${expense.amount} was ${status.toLowerCase()}`,
+  'Expense',
+  expense._id
+);
+
+    res.json({
+      success: true,
+      message: `Expense ${status.toLowerCase()} successfully!`,
+      expense
+    });
+
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message
+    });
+  }
+});
+
 
 // Connect MongoDB and start server
 const PORT = process.env.PORT || 5000;

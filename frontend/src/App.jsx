@@ -4,6 +4,10 @@ import { checkBackend } from './api';
 import WorkflowGenerator from './components/WorkflowGenerator';
 import MyTasks from './components/MyTasks';
 import Employees from './components/Employees';
+import LeaveManagement from './components/LeaveManagement';
+import ExpenseManagement from './components/ExpenseManagement';
+import ActivityLogs from './components/ActivityLogs';
+
 import {
   LayoutDashboard,
   Workflow,
@@ -292,8 +296,14 @@ function App() {
          ) : activePage === 'My Tasks' ? (
             <MyTasks />
          ) : activePage === 'Employees' ? (
-           <Employees />
-         ) : (
+  <Employees />
+) : activePage === 'Leave Management' ? (
+  <LeaveManagement />
+) : activePage === 'Expense Management' ? (
+  <ExpenseManagement />
+) : activePage === 'Activity Logs' ? (
+  <ActivityLogs />
+) : (
             <div className="bg-white border border-slate-200 rounded-xl p-10 text-center">
               <Sparkles className="mx-auto text-blue-600 mb-4" size={40} />
               <h3 className="text-xl font-bold">{activePage}</h3>
@@ -302,7 +312,7 @@ function App() {
               </p>
               <button
                 onClick={() => setActivePage('Overview')}
-                className="mt-5 bg-blue-600 text-white px-5 py-2 rounded-lg"
+                className="mt-5 bg-blue-600   text-white px-5 py-2 rounded-lg"
               >
                 Back to Dashboard
               </button>
